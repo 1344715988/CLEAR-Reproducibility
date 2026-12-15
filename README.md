@@ -6,7 +6,7 @@ CLEAR (Cross-Modal Environment-Adaptive Recognition) links particle-level microâ
 
 Download [CLEAR_Reproducibility.zip](https://github.com/1344715988/CLEAR-Reproducibility/releases/download/v1.0.0/CLEAR_Reproducibility.zip) from [Release v1.0.0](https://github.com/1344715988/CLEAR-Reproducibility/releases/tag/v1.0.0). Use the named release attachment, not GitHub's automatically generated source-code archive.
 
-SHA-256: `b00c6807f6d18b35e75348dc0ddaf5eeec9cef84e7356edef29b82c8d887aec7`
+SHA-256: `92e15b175b6f28e2f4edf87fceef3415fff24c6524eaebac4044a3258c79db0c`
 
 ## What is included
 
