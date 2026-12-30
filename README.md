@@ -12,7 +12,7 @@ All reproducibility materials are available in [Release v1.0.0](https://github.c
 
 | Download | Contents | Corresponding results |
 |---|---|---|
-| [CLEAR_Reproducibility.zip](https://github.com/1344715988/CLEAR-Reproducibility/releases/download/v1.0.0/CLEAR_Reproducibility.zip) | Independent whole-membrane validation, representative spectra, registration audits and supporting records | Table S16 and supporting analyses |
+| [CLEAR_Reproducibility.zip](https://github.com/1344715988/CLEAR-Reproducibility/releases/download/v1.0.0/CLEAR_Reproducibility.zip) | Particle localization and polymer classification, representative μ-FTIR spectra, spectral audits and LD–HD registration records | Table S16 protocol and supporting analyses |
 | [CE-YOLO_Table1_full_inference_6models.zip](https://github.com/1344715988/CLEAR-Reproducibility/releases/download/v1.0.0/CE-YOLO_Table1_full_inference_6models.zip) | Six-model comparison, 18 checkpoints, test images, annotations and evaluation scripts | Table 1 |
 
 Please download the named release attachments rather than GitHub's automatically generated source-code archives.
@@ -21,13 +21,13 @@ Please download the named release attachments rather than GitHub's automatically
 
 **CLEAR_Reproducibility.zip**
 
-`92e15b175b6f28e2f4edf87fceef3415fff24c6524eaebac4044a3258c79db0c`
+`1f76e2b938d85343b647ce4b8266d636d735f7519e8316a7947b6f85417636bd`
 
 **CE-YOLO_Table1_full_inference_6models.zip**
 
 `5298af259480c3547b0d78f8b88036e1badb34d39583aab39e4b898d32b5ef97`
 
-Extract the two archives separately. Each archive contains its own README, dependency requirements and file-integrity information.
+Extract the two archives separately. Use a separate Python 3.10 environment for each archive and keep both environments outside the extracted directories. Run `verify.py` from the corresponding package root before inference. Choose a new output directory outside the package for each run.
 
 ## 2. Main experimental results — Table 1
 
@@ -35,7 +35,7 @@ Extract the two archives separately. Each archive contains its own README, depen
 
 - Six model configurations evaluated using three random seeds (0, 1 and 2).
 - Eighteen model checkpoints.
-- Eighty-one test images (640 × 640 pixels) and corresponding reference annotations.
+- 81 test images (640 × 640 pixels each) with 606 annotated particles.
 - YOLO and COCO evaluation annotations.
 - Model configurations and required custom modules.
 - Archived MMDetection predictions.
@@ -71,9 +71,7 @@ Use a fresh Python 3.10 environment with a CUDA-compatible GPU.
 
 ```bash
 python -I -B verify.py
-
 python -m pip install torch==2.11.0 torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cu128
-
 python -m pip install -r requirements.txt pycocotools==2.0.11
 ```
 
@@ -89,11 +87,10 @@ The archived predictions are evaluated against the supplied reference annotation
 
 ### 2.3 Fresh inference for all six models
 
-To perform fresh inference using all 18 checkpoints, install the additional dependencies and execute:
+If you have already run Section 2.2, extract a fresh copy of the archive and enter its `main_experiment/` directory. Runtime cache files from a previous run can cause the integrity check to fail. With the environment from Section 2.1 active, run:
 
 ```bash
 python -m pip install -r requirements-mm-lite.txt
-
 python -I -B run_table1.py --mm lite --out ../table1_fresh
 ```
 
@@ -117,54 +114,66 @@ The evaluation scripts preserve the model-specific evaluation settings documente
 
 These differences are reported explicitly by the comparison script. Use `--strict` to require exact agreement at the reported precision.
 
-## 3. Independent whole-membrane validation — Table S16
+## 3. Validation of particle localization and polymer classification (Table S16 protocol)
 
-### Included materials
+### Validation data
 
-- CE-YOLO independent-validation checkpoint and network architecture.
-- Custom modules and inference and evaluation scripts.
-- Independent membrane optical images.
-- 956 HD reference annotations.
-- Anonymized dataset split identifiers.
-- Archived predictions and particle-level matching records.
+The validation set comprises 416 optical image tiles (640 × 640 pixels each) covering 200.87 mm², with 842 unique high-resolution (HD) reference particles. Some Table 1 test images originate from the same sample. The validation set excludes tiles that overlap known Table 1 test regions.
 
-The independent-validation checkpoint was initialized from standard-particle pretraining and fine-tuned on environmental particles. It is separate from the Table 1 evaluation checkpoints.
+The archive includes the paired images and segmentation labels, the HD reference masks and particle tables, anonymized split identifiers, and a list of excluded windows. The CE-YOLO checkpoint used for this evaluation was pretrained on standard particles and fine-tuned on environmental particles. It is separate from the Table 1 checkpoints.
 
-### Reproduction procedure
+### 3.1 Environment setup and inference
 
-1. Extract `CLEAR_Reproducibility.zip`.
-2. Open the included `README.md` and verify the files against `SHA256SUMS.txt`.
-3. Create the environment and install the pinned dependencies following the archive instructions.
-4. From the extracted package root, run:
+Extract `CLEAR_Reproducibility.zip` and enter `CLEAR_Reproducibility/`. With a separate Python 3.10 environment active and a CUDA-compatible GPU, run:
 
 ```bash
-python -I -B scripts/run_membrane.py --weights models/CE-YOLO.pt --device 0 --out independent_validation_run --verify
+python -I -B verify.py
+python -m pip install torch==2.11.0 torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cu128
+python -m pip install -r requirements.txt
+python -I -B scripts/run_membrane.py --weights models/CE-YOLO.pt --device 0 --out ../independent_validation_run --verify
 ```
 
-### Reference results
+### 3.2 Scoring and reference results
+
+The script maps predictions to the original image coordinates and removes duplicate detections across overlapping tiles. It matches predicted and reference masks one to one in descending order of intersection over union (IoU), using a minimum IoU of 0.50. Polymer labels are compared only after spatial matching.
 
 | Metric | Reference value |
 |---|---:|
-| Model mask candidates | 1,734 |
-| HD reference annotations | 956 |
-| Spatially matched reference particles | 482 |
-| Correctly classified spatial matches | 369 |
-| Candidate localization recall | 50.42% |
-| Polymer classification accuracy among localized particles | 76.56% |
+| Model mask candidates | 1,568 |
+| Unique HD reference particles | 842 |
+| Spatially matched reference particles | 431 |
+| Correctly classified spatial matches | 333 |
+| Candidate localization recall | 51.19% (431/842) |
+| Polymer classification accuracy among localized particles | 77.26% (333/431) |
 
-The archive README describes the inference settings, mask-matching procedure, output files and verification criteria.
+The two percentages have different denominators. Localization recall uses all reference particles. Classification accuracy uses only the spatially matched particles.
 
-## 4. Spectral and registration supporting materials
+### 3.3 Inspect the results
 
-The independent-validation archive additionally provides:
+The output directory contains `results.json`, `candidates.csv`, `candidate_polygons.json`, `matches.csv`, `timings.json` and `tile_timings.csv`. Compare them with the archived records in `expected_results/`. The `--verify` option checks the new counts against `expected_results/table_s16_target.json`.
 
-- Representative μ-FTIR spectra in CSV format.
-- An index linking representative spectra to Figure S6.
-- Disclosed spectral-audit records.
-- LD–HD image registration audit records.
-- Supporting quantitative data and methodological documentation.
+## 4. Spectral and registration records
 
-The archive README distinguishes author-entered score records from direct instrument exports and describes the scope of the released audit records.
+The `CLEAR_Reproducibility.zip` archive includes:
+
+- `representative_spectra/` — ten μ-FTIR spectra and an index identifying the seven spectra shown in Figure S6.
+- `spectral_audit/` — spectral match scores for 5,843 environmental segmentation instances, review and exclusion records, and counts for Tables S18 and S24.
+- `registration_audit/` — checkpoint data, frozen transforms and scripts for Text S8 and Table S22.
+
+To regenerate the registration audit tables, run the following commands from a **separate copy** of `CLEAR_Reproducibility/`. The scripts write results into `registration_audit/`.
+
+```bash
+python -B registration_audit/build_tables.py
+python -B registration_audit/registration_sensitivity.py
+```
+
+To run the separate LD–HD registration example, use the environment from Section 3.1:
+
+```bash
+python -I -B scripts/registration_qc.py --out ../registration_qc.json
+```
+
+This example checks landmark alignment. It does not generate the Table S22 results. The archive README distinguishes compiled spectral scores from direct instrument exports and describes the scope of each audit.
 
 ## 5. Scope and data availability
 
@@ -172,7 +181,7 @@ The released materials support:
 
 - Independent evaluation of the six model configurations in Table 1.
 - Per-seed and aggregated metric verification.
-- Independent whole-membrane inference and evaluation.
+- Particle localization and polymer classification using the Table S16 protocol.
 - Inspection of representative spectra and registration audit records.
 
 The original training and development-validation datasets, complete spectral archive and raw instrument spectra are not distributed.
